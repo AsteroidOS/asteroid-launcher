@@ -216,8 +216,8 @@
         <translation>Mėgaukitės!</translation>
     </message>
     <message id="id-tutorial-skip">
-        <location filename="../src/qml/firstrun/Tutorial.qml" line="531"/>
-        <source>Long press to skip</source>
+        <location filename="../src/qml/firstrun/Tutorial.qml" line="538"/>
+        <source>Start the tutorial or long press to skip</source>
         <translation type="unfinished"></translation>
     </message>
     <message id="id-brightness">

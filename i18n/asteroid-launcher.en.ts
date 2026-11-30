@@ -178,9 +178,9 @@
         <translation>following a rightward gesture.</translation>
     </message>
     <message id="id-tutorial-skip">
-        <location filename="../src/qml/firstrun/Tutorial.qml" line="531"/>
-        <source>Long press to skip</source>
-        <translation>Long press to skip</translation>
+        <location filename="../src/qml/firstrun/Tutorial.qml" line="538"/>
+        <source>Start the tutorial or long press to skip</source>
+        <translation>Start the tutorial or long press to skip</translation>
     </message>
     <message id="id-tutorial-leaveapp-title">
         <location filename="../src/qml/firstrun/Tutorial.qml" line="334"/>
