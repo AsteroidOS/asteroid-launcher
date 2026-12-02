@@ -61,15 +61,21 @@ Item {
             var a = n ? n.toLowerCase() : ""
             for (var i = 0; i < appsTable.length; i++)
                 if (a.indexOf(appsTable[i][0]) >= 0) return appsTable[i]
-            return ["", "ios-mail-outline", "#FFFFFF", "#000000"]
+            return ["", "ios-mail-outline", "#FFFFFF", "#222222"]
         }
         property var notif: notificationPreviewPresenter.notification
         property var info: appInfo(notif != null ? notif.appName : "")
 
-        Rectangle {
+        // The banner brings its own background rather than tinting what is
+        // behind it, so it reads the same over any wallpaper. The mesh runs a
+        // lit centre out to near black, as the first-run pages do
+        // (firstrun/FirstRunConfig.qml); an app with no colour of its own gets
+        // the neutral dark one.
+        FlatMesh {
             anchors.fill: parent
-            color: notificationArea.info[3]
-            opacity: notificationArea.pressed ? 0.9 : 0.95
+            centerColor: notificationArea.info[3]
+            outerColor: Qt.darker(notificationArea.info[3], 6.0)
+            opacity: notificationArea.pressed ? 0.9 : 1.0
         }
 
         Item {
