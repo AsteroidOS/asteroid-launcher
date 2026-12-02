@@ -140,6 +140,7 @@ MouseArea {
                 width: parent.width - appIcon.width - timestamp.width - 2*parent.spacing
                 font.pixelSize: Dims.l(6)
                 elide: Text.ElideRight
+                horizontalAlignment: DeviceSpecs.hasRoundScreen ? Text.AlignHCenter : Text.AlignLeft
 
                 Connections {
                     target: panelsGrid

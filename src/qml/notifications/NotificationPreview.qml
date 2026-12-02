@@ -80,7 +80,7 @@ Item {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Dims.w(3)
+            anchors.margins: DeviceSpecs.hasRoundScreen ? Dims.w(10) : Dims.w(3)
 
             Icon {
                 id: icon
