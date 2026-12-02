@@ -535,7 +535,7 @@ Item {
             id: skipTip
             visible: tuto.state === "WELCOME"
             //% "Start the tutorial or long press to skip"
-            text: qsTrId("id-tutorial-skip") + localeManager.changesObserver
+            text: qsTrId("id-tutorial-skip")
             font.pixelSize: Dims.l(5.0)
             color: "white"
             opacity: 0.8
