@@ -130,7 +130,7 @@ Item {
                 anchors.right: parent.right
                 horizontalAlignment: DeviceSpecs.hasRoundScreen ? Text.AlignHCenter : Text.AlignLeft
                 color: "#FFFFFF"
-                font.pixelSize: Dims.h(12)
+                font.pixelSize: Dims.l(9)   // as on the notification page
                 font.bold: summary.text == ""
                 clip: true
                 elide: Text.ElideRight
