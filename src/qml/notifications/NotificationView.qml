@@ -124,9 +124,11 @@ MouseArea {
         }
 
         Row {
+            width: parent.width
             height: Dims.h(10)
             spacing: Dims.w(2)
             Icon {
+                id: appIcon
                 width: Dims.h(10)
                 height: Dims.h(10)
                 name: view.appInfo(notification ? notification.appName : "")[1]
@@ -135,7 +137,7 @@ MouseArea {
             Label {
                 id: appName
                 color: view.accent
-                width: Dims.w(54)
+                width: parent.width - appIcon.width - timestamp.width - 2*parent.spacing
                 font.pixelSize: Dims.l(6)
                 elide: Text.ElideRight
 
