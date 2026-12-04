@@ -557,7 +557,7 @@ Item {
             Component.onCompleted: {
                 var hours = wallClock.time.getHours();
                 var minutes = wallClock.time.getMinutes();
-                hourRotation.angle = use12H.value ? (hours % 12 * 30) + (minutes * 0.5) : (hours * 15) + (minutes * 0.25);
+                hourRotation.angle = (hours % 12 * 30) + (minutes * 0.5);
                 minuteRotation.angle = (minutes * 6) + (wallClock.time.getSeconds() * 0.1);
             }
 
@@ -640,7 +640,7 @@ Item {
                 function onTimeChanged() {
                     var hours = wallClock.time.getHours();
                     var minutes = wallClock.time.getMinutes();
-                    hourRotation.angle = use12H.value ? (hours % 12 * 30) + (minutes * 0.5) : (hours * 15) + (minutes * 0.25);
+                    hourRotation.angle = (hours % 12 * 30) + (minutes * 0.5);
                     minuteRotation.angle = (minutes * 6) + (wallClock.time.getSeconds() * 0.1);
                 }
 
