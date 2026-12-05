@@ -191,7 +191,7 @@ Item {
     ConfigurationValue {
         id: sliderToggles
         key: "/desktop/asteroid/quickpanel/slider"
-        defaultValue: ["brightnessToggle", "bluetoothToggle", "hapticsToggle", "wifiToggle", "soundToggle", "cinemaToggle", "aodToggle", "powerOffToggle", "rebootToggle", "musicButton", "flashlightButton"]
+        defaultValue: ["brightnessToggle", "bluetoothToggle", "findPhoneToggle", "hapticsToggle", "wifiToggle", "soundToggle", "cinemaToggle", "aodToggle", "powerOffToggle", "rebootToggle", "musicButton", "flashlightButton"]
     }
 
     ConfigurationValue {
@@ -207,6 +207,7 @@ Item {
             "soundToggle": true,
             "cinemaToggle": true,
             "aodToggle": true,
+            "findPhoneToggle": true,
             "powerOffToggle": true,
             "rebootToggle": true,
             "musicButton": false,
@@ -368,6 +369,7 @@ Item {
             "cinemaToggle": cinemaToggleComponent,
             "aodToggle": aodToggleComponent,
             "powerOffToggle": powerOffToggleComponent,
+            "findPhoneToggle": findPhoneButtonComponent,
             "rebootToggle": rebootToggleComponent,
             "musicButton": musicButtonComponent,
             "flashlightButton": flashlightButtonComponent
@@ -968,6 +970,29 @@ Item {
             onClicked: {
                 alwaysOnDisplay.value = !checked;
                 displaySettings.lowPowerModeEnabled = alwaysOnDisplay.value;
+            }
+        }
+    }
+
+    Component {
+        id: findPhoneButtonComponent
+        QuickPanelToggle {
+            icon: "ios-phone-portrait"
+
+            DBusInterface {
+                id: findPhoneDbus
+                service: "org.asteroidos.btsyncd"
+                path: "/org/asteroidos/btsyncd/findphone"
+                iface: "org.asteroidos.btsyncd.FindPhone"
+                bus: DBus.SessionBus
+            }
+
+            onClicked: {
+                // The BLE characteristic only notifies on changes. Re-arm it so
+                // another tap can find a phone whose alarm was dismissed locally.
+                findPhoneDbus.call("ringPhone", [false], function() {
+                    findPhoneDbus.call("ringPhone", [true])
+                })
             }
         }
     }
