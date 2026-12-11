@@ -191,7 +191,7 @@ Item {
     ConfigurationValue {
         id: sliderToggles
         key: "/desktop/asteroid/quickpanel/slider"
-        defaultValue: ["brightnessToggle", "bluetoothToggle", "findPhoneToggle", "hapticsToggle", "wifiToggle", "soundToggle", "cinemaToggle", "aodToggle", "powerOffToggle", "rebootToggle", "musicButton", "flashlightButton"]
+        defaultValue: ["brightnessToggle", "bluetoothToggle", "hapticsToggle", "wifiToggle", "soundToggle", "cinemaToggle", "aodToggle", "powerOffToggle", "rebootToggle", "findPhoneButton", "musicButton", "flashlightButton"]
     }
 
     ConfigurationValue {
@@ -207,9 +207,9 @@ Item {
             "soundToggle": true,
             "cinemaToggle": true,
             "aodToggle": true,
-            "findPhoneToggle": true,
             "powerOffToggle": true,
             "rebootToggle": true,
+            "findPhoneButton": true,
             "musicButton": false,
             "flashlightButton": false
         }
@@ -369,7 +369,7 @@ Item {
             "cinemaToggle": cinemaToggleComponent,
             "aodToggle": aodToggleComponent,
             "powerOffToggle": powerOffToggleComponent,
-            "findPhoneToggle": findPhoneButtonComponent,
+            "findPhoneButton": findPhoneButtonComponent,
             "rebootToggle": rebootToggleComponent,
             "musicButton": musicButtonComponent,
             "flashlightButton": flashlightButtonComponent
@@ -977,7 +977,18 @@ Item {
     Component {
         id: findPhoneButtonComponent
         QuickPanelToggle {
+            id: findPhoneButton
             icon: "ios-phone-portrait"
+            enabled: phoneStatus.connected
+            opacity: enabled ? 1.0 : 0.3
+
+            // Tracks whether the current press became a long press, so the
+            // release does not also start a ring.
+            property bool longPressed: false
+
+            BluetoothStatus {
+                id: phoneStatus
+            }
 
             DBusInterface {
                 id: findPhoneDbus
@@ -987,10 +998,20 @@ Item {
                 bus: DBus.SessionBus
             }
 
+            onPressed: longPressed = false
+
+            // The phone owns looping and timing out the alarm, but a long press
+            // lets the user stop it from the watch.
+            onPressAndHold: {
+                longPressed = true
+                findPhoneDbus.call("ringPhone", [false])
+            }
+
             onClicked: {
                 // btsyncd treats this as a command and always notifies, so a
                 // single tap starts a new ring even if one is already active.
-                findPhoneDbus.call("ringPhone", [true])
+                if (!longPressed)
+                    findPhoneDbus.call("ringPhone", [true])
             }
         }
     }
