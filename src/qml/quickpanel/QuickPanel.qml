@@ -191,7 +191,7 @@ Item {
     ConfigurationValue {
         id: sliderToggles
         key: "/desktop/asteroid/quickpanel/slider"
-        defaultValue: ["brightnessToggle", "bluetoothToggle", "hapticsToggle", "wifiToggle", "soundToggle", "cinemaToggle", "aodToggle", "powerOffToggle", "rebootToggle", "musicButton", "flashlightButton"]
+        defaultValue: ["brightnessToggle", "bluetoothToggle", "hapticsToggle", "wifiToggle", "soundToggle", "cinemaToggle", "aodToggle", "powerOffToggle", "rebootToggle", "findPhoneButton", "musicButton", "flashlightButton"]
     }
 
     ConfigurationValue {
@@ -209,6 +209,7 @@ Item {
             "aodToggle": true,
             "powerOffToggle": true,
             "rebootToggle": true,
+            "findPhoneButton": true,
             "musicButton": false,
             "flashlightButton": false
         }
@@ -368,6 +369,7 @@ Item {
             "cinemaToggle": cinemaToggleComponent,
             "aodToggle": aodToggleComponent,
             "powerOffToggle": powerOffToggleComponent,
+            "findPhoneButton": findPhoneButtonComponent,
             "rebootToggle": rebootToggleComponent,
             "musicButton": musicButtonComponent,
             "flashlightButton": flashlightButtonComponent
@@ -968,6 +970,48 @@ Item {
             onClicked: {
                 alwaysOnDisplay.value = !checked;
                 displaySettings.lowPowerModeEnabled = alwaysOnDisplay.value;
+            }
+        }
+    }
+
+    Component {
+        id: findPhoneButtonComponent
+        QuickPanelToggle {
+            id: findPhoneButton
+            icon: "ios-phone-portrait"
+            enabled: phoneStatus.connected
+            opacity: enabled ? 1.0 : 0.3
+
+            // Tracks whether the current press became a long press, so the
+            // release does not also start a ring.
+            property bool longPressed: false
+
+            BluetoothStatus {
+                id: phoneStatus
+            }
+
+            DBusInterface {
+                id: findPhoneDbus
+                service: "org.asteroidos.btsyncd"
+                path: "/org/asteroidos/btsyncd/findphone"
+                iface: "org.asteroidos.btsyncd.FindPhone"
+                bus: DBus.SessionBus
+            }
+
+            onPressed: longPressed = false
+
+            // The phone owns looping and timing out the alarm, but a long press
+            // lets the user stop it from the watch.
+            onPressAndHold: {
+                longPressed = true
+                findPhoneDbus.call("ringPhone", [false])
+            }
+
+            onClicked: {
+                // btsyncd treats this as a command and always notifies, so a
+                // single tap starts a new ring even if one is already active.
+                if (!longPressed)
+                    findPhoneDbus.call("ringPhone", [true])
             }
         }
     }
