@@ -988,11 +988,9 @@ Item {
             }
 
             onClicked: {
-                // The BLE characteristic only notifies on changes. Re-arm it so
-                // another tap can find a phone whose alarm was dismissed locally.
-                findPhoneDbus.call("ringPhone", [false], function() {
-                    findPhoneDbus.call("ringPhone", [true])
-                })
+                // btsyncd treats this as a command and always notifies, so a
+                // single tap starts a new ring even if one is already active.
+                findPhoneDbus.call("ringPhone", [true])
             }
         }
     }
