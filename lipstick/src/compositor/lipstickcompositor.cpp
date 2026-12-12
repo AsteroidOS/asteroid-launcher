@@ -33,6 +33,12 @@
 #include <mce/dbus-names.h>
 #include <mce/mode-names.h>
 
+#include <QDBusConnection>
+#include <QDBusError>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
 #include <QSocketNotifier>
 #include <sys/epoll.h>
 #include <sys/timerfd.h>
@@ -44,6 +50,14 @@
 
 
 #define MCE_DISPLAY_LPM_SET_SUPPORTED "set_lpm_supported"
+
+// asteroid-coprocd can let a coprocessor draw the always-on display
+static const char CoprocessorService[] = "org.asteroid.Coprocessor";
+static const char CoprocessorPath[] = "/Display";
+static const char CoprocessorInterface[] = "org.asteroid.Coprocessor.Display";
+static const char AodOffloadEnabledProperty[] = "AodOffloadEnabled";
+static const char AodOffloadActiveProperty[] = "AodOffloadActive";
+static const int ReleaseAodOffloadTimeoutMs = 1000;
 
 
 LipstickCompositor *LipstickCompositor::m_instance = 0;
@@ -113,6 +127,7 @@ LipstickCompositor::LipstickCompositor()
     connect(QGuiApplication::clipboard(), SIGNAL(dataChanged()), SLOT(clipboardDataChanged()));
 
     initializeAmbientAlarm();
+    watchCoprocessor();
 
     QTimer::singleShot(0, this, SLOT(initialize()));
 }
@@ -690,6 +705,11 @@ void LipstickCompositor::scheduleAmbientUpdate()
     if (!ambientEnabled() || m_ambientAlarmFd < 0) {
         return;
     }
+    if (m_ambientOffloaded) {
+        // The coprocessor keeps the time, no need to wake up every minute
+        cancelAmbientUpdates();
+        return;
+    }
 
     time_t now = time(nullptr);
     struct tm tmv;
@@ -728,6 +748,11 @@ void LipstickCompositor::ambientAlarmFired()
     ssize_t n = read(m_ambientAlarmFd, &expirations, sizeof(expirations));
     Q_UNUSED(n);
 
+    if (m_ambientOffloaded) {
+        releaseAmbientWakeup();
+        return;
+    }
+
     m_ambientWakeupTimeout.start();
     if (m_currentDisplayState == QMceDisplay::DisplayOn || !ambientEnabled()) {
         return;
@@ -736,13 +761,111 @@ void LipstickCompositor::ambientAlarmFired()
     setAmbientUpdatesEnabled(true);
 }
 
+void LipstickCompositor::watchCoprocessor()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    QDBusServiceWatcher *watcher = new QDBusServiceWatcher(CoprocessorService, bus,
+        QDBusServiceWatcher::WatchForRegistration | QDBusServiceWatcher::WatchForUnregistration, this);
+    connect(watcher, &QDBusServiceWatcher::serviceRegistered, this, &LipstickCompositor::coprocessorRegistered);
+    connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this, &LipstickCompositor::coprocessorUnregistered);
+    bus.connect(CoprocessorService, CoprocessorPath, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                this, SLOT(coprocessorPropertiesChanged(QString,QVariantMap,QStringList)));
+    coprocessorRegistered();
+}
+
+void LipstickCompositor::coprocessorRegistered()
+{
+    m_coprocessorResponsive = true;
+    QDBusMessage getAll = QDBusMessage::createMethodCall(CoprocessorService, CoprocessorPath,
+                                                         "org.freedesktop.DBus.Properties", "GetAll");
+    getAll << QString::fromLatin1(CoprocessorInterface);
+    // Only ask a running daemon, the watcher tells when one starts
+    getAll.setAutoStartService(false);
+    QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(getAll), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
+        watcher->deleteLater();
+        const QDBusPendingReply<QVariantMap> reply = *watcher;
+        if (!reply.isError()) {
+            updateCoprocessor(reply.value());
+        }
+    });
+}
+
+void LipstickCompositor::coprocessorUnregistered()
+{
+    m_coprocessorResponsive = true;
+    m_coprocessorAodEnabled = false;
+    setAmbientOffloaded(false);
+}
+
+void LipstickCompositor::coprocessorPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &)
+{
+    if (interface == QLatin1String(CoprocessorInterface)) {
+        updateCoprocessor(changed);
+    }
+}
+
+void LipstickCompositor::updateCoprocessor(const QVariantMap &properties)
+{
+    m_coprocessorResponsive = true;
+    if (properties.contains(AodOffloadEnabledProperty)) {
+        m_coprocessorAodEnabled = properties.value(AodOffloadEnabledProperty).toBool();
+    }
+    if (properties.contains(AodOffloadActiveProperty)) {
+        setAmbientOffloaded(properties.value(AodOffloadActiveProperty).toBool());
+    }
+}
+
+void LipstickCompositor::setAmbientOffloaded(bool offloaded)
+{
+    if (m_ambientOffloaded == offloaded) {
+        return;
+    }
+    m_ambientOffloaded = offloaded;
+    if (offloaded) {
+        cancelAmbientUpdates();
+    } else if (m_currentDisplayState == QMceDisplay::DisplayOff && !m_updatesEnabled) {
+        // The panel shows what was last drawn here: draw the always-on
+        // display now, and from the next minute on again
+        scheduleAmbientUpdate();
+        setAmbientUpdatesEnabled(true);
+    }
+}
+
+void LipstickCompositor::releaseAmbientOffload()
+{
+    if (!m_ambientOffloaded && !m_coprocessorAodEnabled) {
+        return;
+    }
+    if (!m_coprocessorResponsive) {
+        // Do not hold up every display-on for a daemon that did not answer
+        setAmbientOffloaded(false);
+        return;
+    }
+    // The coprocessor may still own the panel, and nothing drawn here
+    // would be visible: take the panel back before it is turned on.
+    QDBusMessage release = QDBusMessage::createMethodCall(CoprocessorService, CoprocessorPath,
+                                                          CoprocessorInterface, "ReleaseAodOffload");
+    release.setAutoStartService(false);
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(release, QDBus::Block, ReleaseAodOffloadTimeoutMs);
+    if (reply.type() == QDBusMessage::ErrorMessage) {
+        qWarning() << "ambient: ReleaseAodOffload failed:" << reply.errorMessage();
+        const QDBusError::ErrorType error = QDBusError(reply).type();
+        if (error == QDBusError::NoReply || error == QDBusError::Timeout || error == QDBusError::TimedOut) {
+            qWarning() << "ambient: not waiting for the coprocessor again until it reports back";
+            m_coprocessorResponsive = false;
+        }
+    }
+    setAmbientOffloaded(false);
+}
+
 void LipstickCompositor::setAmbientUpdatesEnabled(bool enabled)
 {
     if (enabled) {
         if (m_currentDisplayState == QMceDisplay::DisplayOn) {
             return;
         }
-        if (!ambientEnabled()) {
+        if (!ambientEnabled() || m_ambientOffloaded) {
             return;
         }
     }
@@ -776,6 +899,7 @@ void LipstickCompositor::setUpdatesEnabled(bool enabled, bool inAmbientMode)
         } else {
             if (!inAmbientMode) {
                 cancelAmbientUpdates();
+                releaseAmbientOffload();
             }
             if (m_window->handle() && !inAmbientMode) {
                 QGuiApplication::platformNativeInterface()->nativeResourceForIntegration("DisplayOn");

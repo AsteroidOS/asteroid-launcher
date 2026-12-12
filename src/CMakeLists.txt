@@ -6,7 +6,8 @@ set(SRC
 	applauncher.cpp
 	notificationsnoozer.cpp
 	watchfacereloader.cpp
-	watchfacepreviewrenderer.cpp)
+	watchfacepreviewrenderer.cpp
+	aodfacegenerator.cpp)
 set(HEADERS
 	applauncherbackground.h
 	firstrun.h
@@ -14,7 +15,8 @@ set(HEADERS
 	applauncher.h
 	notificationsnoozer.h
 	watchfacereloader.h
-	watchfacepreviewrenderer.h)
+	watchfacepreviewrenderer.h
+	aodfacegenerator.h)
 
 add_executable(asteroid-launcher ${SRC} ${HEADERS} resources-qml.qrc)
 
