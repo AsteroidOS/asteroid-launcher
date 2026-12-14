@@ -165,13 +165,19 @@ void BluetoothAgent::setWindowVisible(bool visible)
 
     m_visible = visible;
     if (visible) {
+        QDBusReply<QString> lockMode = m_mceDbus->call("get_tklock_mode");
+        m_relock = !lockMode.isValid() || lockMode.value() != "unlocked";
+        QDBusReply<QDBusVariant> blankMode = m_mceDbus->call("get_config", QDBusObjectPath("/system/osso/dsm/display/inhibit_blank_mode").path());
+        m_inhibitBlankMode = blankMode.isValid() ? blankMode.value().variant().toInt() : 0;
+
         // Keep the screen on and unlocked for the duration of the pairing
         m_mceDbus->asyncCall("set_config", QDBusObjectPath("/system/osso/dsm/display/inhibit_blank_mode").path(), QVariant::fromValue(QDBusVariant(3)));
         m_mceDbus->asyncCall("req_tklock_mode_change", "unlocked");
         m_mceDbus->asyncCall("set_config", QDBusObjectPath("/system/osso/dsm/locks/tklock_blank_disable").path(), QVariant::fromValue(QDBusVariant(1)));
     } else {
-        m_mceDbus->asyncCall("set_config", QDBusObjectPath("/system/osso/dsm/display/inhibit_blank_mode").path(), QVariant::fromValue(QDBusVariant(0)));
-        m_mceDbus->asyncCall("req_tklock_mode_change", "locked");
+        m_mceDbus->asyncCall("set_config", QDBusObjectPath("/system/osso/dsm/display/inhibit_blank_mode").path(), QVariant::fromValue(QDBusVariant(m_inhibitBlankMode)));
+        if (m_relock)
+            m_mceDbus->asyncCall("req_tklock_mode_change", "locked");
         m_mceDbus->asyncCall("set_config", QDBusObjectPath("/system/osso/dsm/locks/tklock_blank_disable").path(), QVariant::fromValue(QDBusVariant(0)));
     }
     emit windowVisibleChanged();

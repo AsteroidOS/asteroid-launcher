@@ -79,6 +79,8 @@ private:
     QDBusInterface *m_mceDbus;
     QString mPath;
     bool m_visible = false;
+    bool m_relock = true;
+    int m_inhibitBlankMode = 0;
     State state;
     QString pinCode;
     quint32 passkey;
