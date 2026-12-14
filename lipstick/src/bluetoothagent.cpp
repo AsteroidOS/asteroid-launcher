@@ -53,8 +53,8 @@ void BluetoothAgent::serviceRegistered(const QString&)
 
 void BluetoothAgent::serviceUnregistered(const QString&)
 {
-    setWindowVisible(false);
-    setState(Idle);
+    m_pendingReply = false;
+    close();
 }
 
 void BluetoothAgent::setTrusted(QDBusObjectPath path)
@@ -63,10 +63,50 @@ void BluetoothAgent::setTrusted(QDBusObjectPath path)
     device.asyncCall("Set", "org.bluez.Device1", "Trusted", true);
 }
 
-void BluetoothAgent::reject()
+void BluetoothAgent::show(State s, QDBusObjectPath object)
 {
-    QDBusMessage pendingErrorReply = m_latestMessage.createErrorReply("org.bluez.Error.Rejected", "Rejected");
-    QDBusConnection::systemBus().send(pendingErrorReply);
+    unwatchDevice();
+    device = object;
+    QDBusConnection::systemBus().connect("org.bluez", device.path(), "org.freedesktop.DBus.Properties",
+                                         "PropertiesChanged", this,
+                                         SLOT(devicePropertiesChanged(QString, QVariantMap, QStringList)));
+    setWindowVisible(true);
+    setState(s);
+}
+
+void BluetoothAgent::defer(State s, QDBusObjectPath object, const QDBusMessage &message)
+{
+    if (m_pendingReply)
+        QDBusConnection::systemBus().send(m_latestMessage.createErrorReply("org.bluez.Error.Canceled", "Canceled"));
+    message.setDelayedReply(true);
+    m_latestMessage = message;
+    m_pendingReply = true;
+    show(s, object);
+}
+
+void BluetoothAgent::close()
+{
+    unwatchDevice();
+    setWindowVisible(false);
+    setState(Idle);
+}
+
+void BluetoothAgent::unwatchDevice()
+{
+    if (device.path().isEmpty())
+        return;
+    QDBusConnection::systemBus().disconnect("org.bluez", device.path(), "org.freedesktop.DBus.Properties",
+                                            "PropertiesChanged", this,
+                                            SLOT(devicePropertiesChanged(QString, QVariantMap, QStringList)));
+}
+
+void BluetoothAgent::devicePropertiesChanged(QString interface, QVariantMap changed, QStringList)
+{
+    if (interface != "org.bluez.Device1" || (state != DispPinCode && state != DispPasskey))
+        return;
+    // Nothing answers a displayed code, so close once the pairing is done or the device is gone.
+    if (changed.value("Paired").toBool() || (changed.contains("Connected") && !changed.value("Connected").toBool()))
+        close();
 }
 
 QDBusObjectPath BluetoothAgent::getPath()
@@ -139,112 +179,82 @@ void BluetoothAgent::setWindowVisible(bool visible)
 
 void BluetoothAgent::userAccepts()
 {
-    QDBusMessage pendingReply = m_latestMessage.createReply();
-    if(state == ReqPinCode)
-        pendingReply << pinCode;
-    else if(state == ReqPasskey)
-        pendingReply << passkey;
-    else if(state == ReqConfirmation)
-        setTrusted(device);
-
-    if(state == ReqPinCode || state == ReqPasskey || state == ReqConfirmation
-        || state == ReqAuthorization || state == AuthService)
-        QDBusConnection::systemBus().send(pendingReply);
-
-    setState(Idle);
+    if (m_pendingReply) {
+        QDBusMessage reply = m_latestMessage.createReply();
+        if (state == ReqPinCode)
+            reply << pinCode;
+        else if (state == ReqPasskey)
+            reply << passkey;
+        if (state == ReqPinCode || state == ReqPasskey || state == ReqConfirmation)
+            setTrusted(device);
+        QDBusConnection::systemBus().send(reply);
+        m_pendingReply = false;
+    }
+    close();
 }
 
 void BluetoothAgent::userCancels()
 {
-    reject();
-    setState(Idle);
+    if (m_pendingReply) {
+        QDBusConnection::systemBus().send(m_latestMessage.createErrorReply("org.bluez.Error.Rejected", "Rejected"));
+        m_pendingReply = false;
+    } else if (state == DispPinCode || state == DispPasskey) {
+        QDBusInterface remote("org.bluez", device.path(), "org.bluez.Device1", QDBusConnection::systemBus());
+        remote.asyncCall("CancelPairing");
+    }
+    close();
 }
 
 /* Exposed slots */
 QString BluetoothAgent::RequestPinCode(QDBusObjectPath object, const QDBusMessage &message)
 {
-    device = object;
-    setTrusted(device);
-    setWindowVisible(true);
-    setState(ReqPinCode);
-
-    message.setDelayedReply(true);
-
+    defer(ReqPinCode, object, message);
     return "";
 }
 
 quint32 BluetoothAgent::RequestPasskey(QDBusObjectPath object, const QDBusMessage &message)
 {
-    device = object;
-    setTrusted(device);
-    setWindowVisible(true);
-    setState(ReqPasskey);
-
-    message.setDelayedReply(true);
-
+    defer(ReqPasskey, object, message);
     return 0;
 }
 
 void BluetoothAgent::DisplayPinCode(QDBusObjectPath object, QString pc)
 {
-    device = object;
     setPinCode(pc);
-    setWindowVisible(true);
-    setState(DispPinCode);
+    show(DispPinCode, object);
 }
 
 void BluetoothAgent::DisplayPasskey(QDBusObjectPath object, quint32 pk, quint16)
 {
-    device = object;
     setPasskey(pk);
-    setWindowVisible(true);
-    setState(DispPasskey);
+    show(DispPasskey, object);
 }
 
 void BluetoothAgent::RequestConfirmation(QDBusObjectPath object, quint32 pk, const QDBusMessage &message)
 {
-    device = object;
     setPasskey(pk);
-    setWindowVisible(true);
-    setState(ReqConfirmation);
-
-    message.setDelayedReply(true);
-
-    m_latestMessage = message;
+    defer(ReqConfirmation, object, message);
 }
 
 void BluetoothAgent::RequestAuthorization(QDBusObjectPath object, const QDBusMessage &message)
 {
-    device = object;
-    setWindowVisible(true);
-    setState(ReqAuthorization);
-
-    message.setDelayedReply(true);
-
-    m_latestMessage = message;
+    defer(ReqAuthorization, object, message);
 }
 
 void BluetoothAgent::AuthorizeService(QDBusObjectPath object, QString uuid, const QDBusMessage &message)
 {
-    device = object;
-    setWindowVisible(true);
-    setState(AuthService);
     setPinCode(uuid);
-
-    message.setDelayedReply(true);
-
-    m_latestMessage = message;
+    defer(AuthService, object, message);
 }
 
 void BluetoothAgent::Cancel()
 {
-    setWindowVisible(false);
-    setState(Idle);
+    m_pendingReply = false;
+    close();
 }
 
 void BluetoothAgent::Release()
 {
-    setWindowVisible(false);
-    setState(Idle);
+    m_pendingReply = false;
+    close();
 }
-
