@@ -175,6 +175,10 @@ private slots:
 
     void onToplevelCreated(QWaylandXdgToplevel * topLevel, QWaylandXdgSurface * shellSurface);
 
+    void coprocessorRegistered();
+    void coprocessorUnregistered();
+    void coprocessorPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
+
 private:
     friend class LipstickCompositorWindow;
     friend class NotificationPreviewPresenter;
@@ -197,6 +201,11 @@ private:
     void cancelAmbientUpdates();
     void ambientAlarmFired();
     void releaseAmbientWakeup();
+
+    void watchCoprocessor();
+    void updateCoprocessor(const QVariantMap &properties);
+    void setAmbientOffloaded(bool offloaded);
+    void releaseAmbientOffload();
 
     static LipstickCompositor *m_instance;
 
@@ -234,6 +243,12 @@ private:
     QSocketNotifier *m_ambientAlarmNotifier;
     int m_ambientWakeupFd = -1;
     QTimer m_ambientWakeupTimeout;
+    // The coprocessor daemon may draw the always-on display instead
+    bool m_coprocessorAodEnabled = false;
+    bool m_ambientOffloaded = false;
+    // Cleared when ReleaseAodOffload timed out, set again once the daemon
+    // reports anything
+    bool m_coprocessorResponsive = true;
 };
 
 #endif // LIPSTICKCOMPOSITOR_H

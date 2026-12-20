@@ -47,6 +47,7 @@
 #include "applauncher.h"
 #include "watchfacereloader.h"
 #include "watchfacepreviewrenderer.h"
+#include "aodfacegenerator.h"
 
 int main(int argc, char **argv)
 {
@@ -92,6 +93,11 @@ int main(int argc, char **argv)
     // a preview of the active face on activation.
     WatchfacePreviewRenderer *watchfacePreviewRenderer = new WatchfacePreviewRenderer(&app);
     app.engine()->rootContext()->setContextProperty("watchfacePreviewRenderer", watchfacePreviewRenderer);
+
+    // Builds the face a display coprocessor draws in the low-power AOD from
+    // the selected watchface.
+    AodFaceGenerator *aodFaceGenerator = new AodFaceGenerator(&app);
+    app.engine()->rootContext()->setContextProperty("aodFaceGenerator", aodFaceGenerator);
 
     qmlRegisterType<AppLauncherBackground>("org.asteroid.launcher", 1, 0, "AppLauncherBackground");
     qmlRegisterType<GestureFilterArea>("org.asteroid.launcher", 1, 0, "GestureFilterArea");
