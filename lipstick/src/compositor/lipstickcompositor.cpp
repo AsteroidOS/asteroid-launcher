@@ -695,10 +695,15 @@ void LipstickCompositor::scheduleAmbientUpdate()
     struct tm tmv;
     localtime_r(&now, &tmv);
     tmv.tm_sec = 0;
-    time_t wakeupTime = mktime(&tmv) + 60;
+    m_ambientUpdateTime = mktime(&tmv);
+    m_ambientWakeupTime = m_ambientUpdateTime + 60;
+    setAmbientAlarm();
+}
 
+void LipstickCompositor::setAmbientAlarm()
+{
     struct itimerspec its = {};
-    its.it_value.tv_sec = wakeupTime;
+    its.it_value.tv_sec = m_ambientWakeupTime;
     if (timerfd_settime(m_ambientAlarmFd, TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &its, nullptr) < 0) {
         qWarning() << "ambient: timerfd_settime failed:" << strerror(errno);
     }
@@ -726,7 +731,18 @@ void LipstickCompositor::ambientAlarmFired()
     // An unread fd keeps the notifier firing
     uint64_t expirations = 0;
     ssize_t n = read(m_ambientAlarmFd, &expirations, sizeof(expirations));
-    Q_UNUSED(n);
+    const bool clockChanged = n < 0 && errno == ECANCELED;
+
+    if (clockChanged) {
+        // The kernel reports a clock change on every resume from suspend,
+        // whatever woke the system. Unless the clock was really set, the
+        // minute on the screen is still right: go straight back to sleep.
+        const time_t now = time(nullptr);
+        if (now >= m_ambientUpdateTime && now < m_ambientWakeupTime) {
+            setAmbientAlarm();
+            return;
+        }
+    }
 
     m_ambientWakeupTimeout.start();
     if (m_currentDisplayState == QMceDisplay::DisplayOn || !ambientEnabled()) {

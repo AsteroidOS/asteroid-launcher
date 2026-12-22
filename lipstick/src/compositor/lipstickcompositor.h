@@ -26,6 +26,7 @@
 #include <QWaylandClient>
 #include <QPointer>
 #include <QTimer>
+#include <ctime>
 #include <MDConfItem>
 #include <qmcedisplay.h>
 
@@ -194,6 +195,7 @@ private:
 
     void initializeAmbientAlarm();
     void scheduleAmbientUpdate();
+    void setAmbientAlarm();
     void cancelAmbientUpdates();
     void ambientAlarmFired();
     void releaseAmbientWakeup();
@@ -234,6 +236,9 @@ private:
     QSocketNotifier *m_ambientAlarmNotifier;
     int m_ambientWakeupFd = -1;
     QTimer m_ambientWakeupTimeout;
+    // The minute the always-on display shows, and the time of the next wakeup
+    time_t m_ambientUpdateTime = 0;
+    time_t m_ambientWakeupTime = 0;
 };
 
 #endif // LIPSTICKCOMPOSITOR_H
