@@ -47,6 +47,7 @@
 #include "applauncher.h"
 #include "watchfacereloader.h"
 #include "watchfacepreviewrenderer.h"
+#include "ambientface.h"
 
 int main(int argc, char **argv)
 {
@@ -97,6 +98,7 @@ int main(int argc, char **argv)
     qmlRegisterType<GestureFilterArea>("org.asteroid.launcher", 1, 0, "GestureFilterArea");
     qmlRegisterType<NotificationSnoozer>("org.asteroid.launcher", 1, 0, "NotificationSnoozer");
     qmlRegisterType<AppLauncher>("org.asteroid.launcher", 1, 0, "AppLauncher");
+    qmlRegisterType<AmbientFace>("org.asteroid.launcher", 1, 0, "AmbientFace");
 
     // Give these to the environment inside the launcher's wayland compositor
     // Fixes a bug where some applications wouldn't launch, eg. terminal or browser
