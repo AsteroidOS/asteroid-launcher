@@ -66,6 +66,7 @@ LipstickCompositor::LipstickCompositor()
     , m_completed(false)
     , m_onUpdatesDisabledUnfocusedWindowId(0)
     , m_fakeRepaintTriggered(false)
+    , m_ambientStill(qEnvironmentVariableIntValue("LIPSTICK_STILL_AMBIENT") == 1)
     , m_ambientModeEnabled(false)
     , m_ambientAlarmFd(-1)
     , m_ambientAlarmNotifier(nullptr)
@@ -113,6 +114,14 @@ LipstickCompositor::LipstickCompositor()
     connect(QGuiApplication::clipboard(), SIGNAL(dataChanged()), SLOT(clipboardDataChanged()));
 
     initializeAmbientAlarm();
+
+    connect(m_window, &QQuickWindow::frameSwapped, this, &LipstickCompositor::lastFrameDrawn, Qt::QueuedConnection);
+    m_lastFramesTimeout.setSingleShot(true);
+    m_lastFramesTimeout.setInterval(1000);
+    connect(&m_lastFramesTimeout, &QTimer::timeout, this, [this]() {
+        m_lastFrames = qMin(m_lastFrames, 1);
+        lastFrameDrawn();
+    });
 
     QTimer::singleShot(0, this, SLOT(initialize()));
 }
@@ -367,6 +376,11 @@ void LipstickCompositor::initialize()
     reactOnDisplayStateChanges(m_displayState->state());
     connect(m_displayState, &QMceDisplay::stateChanged,
             this, &LipstickCompositor::onDisplayStateChanged);
+    if (m_ambientStill) {
+        // The state is "off" until mce has answered, and "off" is no change then
+        connect(m_displayState, &QMceDisplay::validChanged,
+                this, &LipstickCompositor::onDisplayStateChanged);
+    }
 
     new LipstickCompositorAdaptor(this);
 
@@ -592,6 +606,11 @@ void LipstickCompositor::reactOnDisplayStateChanges(QMceDisplay::State state)
         return;
     }
 
+    if (m_ambientKept) {
+        m_ambientKept = false;
+        emit displayAboutToBeOn();
+    }
+
     if (state == QMceDisplay::DisplayOn) {
         m_window->setVisible(true);
         emit displayOn();
@@ -608,6 +627,16 @@ void LipstickCompositor::reactOnDisplayStateChanges(QMceDisplay::State state)
     bool leaveAmbient = changeInAmbient && (state != QMceDisplay::DisplayOff);
 
     m_currentDisplayState = state;
+
+    if (m_ambientStill && enterAmbient) {
+        // The normal picture stays on the screen until the ambient one is ready
+        m_window->hide();
+        surfaceCommitted();
+    } else if (m_ambientStill && state != QMceDisplay::DisplayOff) {
+        m_lastFrames = 0;
+        m_window->contentItem()->setOpacity(1);
+        m_window->setVisible(true);
+    }
 
     if (changeInDimming) {
         emit displayDimmedChanged();
@@ -632,7 +661,7 @@ void LipstickCompositor::clipboardDataChanged()
 
 bool LipstickCompositor::ambientSupported() const
 {
-    return QGuiApplication::platformNativeInterface()->nativeResourceForIntegration("AmbientSupported");
+    return m_ambientStill || QGuiApplication::platformNativeInterface()->nativeResourceForIntegration("AmbientSupported");
 }
 
 void LipstickCompositor::setAmbientEnabled(bool enabled)
@@ -654,6 +683,20 @@ void LipstickCompositor::setAmbientEnabled(bool enabled)
     }
     emit ambientEnabledChanged();
 
+    if (m_ambientStill && m_displayState->valid() && m_currentDisplayState == QMceDisplay::DisplayOff) {
+        emit displayAmbientChanged();
+        if (enabled) {
+            m_ambientSwitchedOn.start();
+            emit displayAmbientEntered();
+        } else {
+            // Nothing else takes the picture from the screen
+            m_window->contentItem()->setOpacity(0);
+            m_window->setVisible(true);
+            hideAfterFrames(2);
+        }
+        return;
+    }
+
     // Make window visible.
     reactOnDisplayStateChanges(QMceDisplay::DisplayOn);
     // Fire events because enabled changes are not incorporated in above function.
@@ -664,8 +707,14 @@ void LipstickCompositor::setAmbientEnabled(bool enabled)
 void LipstickCompositor::initializeAmbientAlarm()
 {
     m_ambientWakeupTimeout.setSingleShot(true);
-    m_ambientWakeupTimeout.setInterval(2000);
-    connect(&m_ambientWakeupTimeout, &QTimer::timeout, this, &LipstickCompositor::releaseAmbientWakeup);
+    m_ambientWakeupTimeout.setInterval(m_ambientStill ? 5000 : 2000);
+    connect(&m_ambientWakeupTimeout, &QTimer::timeout, this, [this]() {
+        releaseAmbientWakeup();
+        if (m_ambientStill && displayAmbient()) {
+            // No picture came
+            scheduleAmbientUpdate();
+        }
+    });
 
     // Requires CAP_WAKE_ALARM
     m_ambientAlarmFd = timerfd_create(CLOCK_REALTIME_ALARM, TFD_CLOEXEC | TFD_NONBLOCK);
@@ -733,11 +782,56 @@ void LipstickCompositor::ambientAlarmFired()
         return;
     }
 
+    if (m_ambientStill) {
+        // The next one is scheduled when the picture is drawn
+        emit stillAmbientUpdate();
+        return;
+    }
     setAmbientUpdatesEnabled(true);
+}
+
+void LipstickCompositor::drawStillAmbient()
+{
+    if (!m_ambientStill || !displayAmbient()) {
+        return;
+    }
+    m_window->contentItem()->setOpacity(1);
+    if (m_window->isVisible()) {
+        m_window->update();
+        hideAfterFrames(2);
+    } else {
+        m_window->setVisible(true);
+        hideAfterFrames(1);
+    }
+}
+
+void LipstickCompositor::hideAfterFrames(int frames)
+{
+    // In a visible window the next frame may already be on its way with the old content
+    m_lastFrames = frames;
+    m_lastFramesTimeout.start();
+}
+
+void LipstickCompositor::lastFrameDrawn()
+{
+    if (m_lastFrames == 0) {
+        return;
+    }
+    if (--m_lastFrames > 0) {
+        m_window->update();
+        return;
+    }
+    m_lastFramesTimeout.stop();
+    m_window->hide();
+    surfaceCommitted();
+    scheduleAmbientUpdate();
 }
 
 void LipstickCompositor::setAmbientUpdatesEnabled(bool enabled)
 {
+    if (m_ambientStill) {
+        return;
+    }
     if (enabled) {
         if (m_currentDisplayState == QMceDisplay::DisplayOn) {
             return;
@@ -765,6 +859,13 @@ void LipstickCompositor::setUpdatesEnabled(bool enabled, bool inAmbientMode)
                 m_onUpdatesDisabledUnfocusedWindowId = topmostWindow->windowId();
                 clearKeyboardFocus();
             }
+            if (m_ambientStill && ambientEnabled()) {
+                // The window is hidden by now, or after the frame that is being drawn
+                m_ambientKept = false;
+                emit stillAmbientUpdate();
+                scheduleAmbientUpdate();
+                return;
+            }
             m_window->hide();
             if (m_window->handle() && !inAmbientMode) {
                 QGuiApplication::platformNativeInterface()->nativeResourceForIntegration("DisplayOff");
@@ -779,6 +880,17 @@ void LipstickCompositor::setUpdatesEnabled(bool enabled, bool inAmbientMode)
             }
             if (m_window->handle() && !inAmbientMode) {
                 QGuiApplication::platformNativeInterface()->nativeResourceForIntegration("DisplayOn");
+            }
+            // mce also does this for a moment when the ambient mode is switched on
+            // in the dark. The display does not go on then.
+            m_ambientKept = m_ambientStill && displayAmbient()
+                            && m_ambientSwitchedOn.isValid() && !m_ambientSwitchedOn.hasExpired(3000);
+            if (m_ambientKept) {
+                return;
+            }
+            if (m_ambientStill) {
+                m_lastFrames = 0;
+                m_window->contentItem()->setOpacity(1);
             }
             emit displayAboutToBeOn();
             m_window->showFullScreen();

@@ -6,7 +6,8 @@ set(SRC
 	applauncher.cpp
 	notificationsnoozer.cpp
 	watchfacereloader.cpp
-	watchfacepreviewrenderer.cpp)
+	watchfacepreviewrenderer.cpp
+	ambientface.cpp)
 set(HEADERS
 	applauncherbackground.h
 	firstrun.h
@@ -14,7 +15,8 @@ set(HEADERS
 	applauncher.h
 	notificationsnoozer.h
 	watchfacereloader.h
-	watchfacepreviewrenderer.h)
+	watchfacepreviewrenderer.h
+	ambientface.h)
 
 add_executable(asteroid-launcher ${SRC} ${HEADERS} resources-qml.qrc)
 
@@ -25,6 +27,8 @@ set(QML_FILES
 	qml/compositor/compositor.qml
 	qml/compositor/WindowWrapperBase.qml
 	qml/compositor/CircleMaskShader.qml
+	qml/compositor/StillAmbient.qml
+	qml/compositor/AmbientFaceScene.qml
 	qml/misc/Splash.qml
 	qml/misc/PanelsGrid.qml
 	qml/misc/ShutdownScreen.qml
@@ -49,6 +53,8 @@ set_source_files_properties(qml/today/weathericons.js                PROPERTIES 
 set_source_files_properties(qml/compositor/compositor.qml            PROPERTIES QT_RESOURCE_ALIAS compositor.qml)
 set_source_files_properties(qml/compositor/WindowWrapperBase.qml     PROPERTIES QT_RESOURCE_ALIAS compositor/WindowWrapperBase.qml)
 set_source_files_properties(qml/compositor/CircleMaskShader.qml      PROPERTIES QT_RESOURCE_ALIAS compositor/CircleMaskShader.qml)
+set_source_files_properties(qml/compositor/StillAmbient.qml          PROPERTIES QT_RESOURCE_ALIAS compositor/StillAmbient.qml)
+set_source_files_properties(qml/compositor/AmbientFaceScene.qml      PROPERTIES QT_RESOURCE_ALIAS compositor/AmbientFaceScene.qml)
 set_source_files_properties(qml/misc/Splash.qml                      PROPERTIES QT_RESOURCE_ALIAS Splash.qml)
 set_source_files_properties(qml/misc/PanelsGrid.qml                  PROPERTIES QT_RESOURCE_ALIAS PanelsGrid.qml)
 set_source_files_properties(qml/misc/ShutdownScreen.qml              PROPERTIES QT_RESOURCE_ALIAS system/ShutdownScreen.qml)

@@ -25,6 +25,7 @@
 #include <QQmlComponent>
 #include <QWaylandClient>
 #include <QPointer>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <MDConfItem>
 #include <qmcedisplay.h>
@@ -53,6 +54,7 @@ class LipstickCompositor : public QWaylandQuickCompositor
     Q_PROPERTY(QQuickWindow *quickWindow READ quickWindow CONSTANT)
     Q_PROPERTY(bool ambientSupported READ ambientSupported CONSTANT)
     Q_PROPERTY(bool ambientEnabled READ ambientEnabled WRITE setAmbientEnabled NOTIFY ambientEnabledChanged)
+    Q_PROPERTY(bool ambientStill READ ambientStill CONSTANT)
     Q_PROPERTY(bool displayAmbient READ displayAmbient NOTIFY displayAmbientChanged)
 
 public:
@@ -110,6 +112,12 @@ public:
     bool ambientEnabled() const { return m_ambientModeEnabled; }
     Q_INVOKABLE void setAmbientUpdatesEnabled(bool enabled);
 
+    // For screens that keep the last picture while the window is hidden, and a
+    // platform plugin without an ambient mode of its own (LIPSTICK_STILL_AMBIENT=1)
+    bool ambientStill() const { return m_ambientStill; }
+    // Show the window for one frame
+    Q_INVOKABLE void drawStillAmbient();
+
     bool displayAmbient() const { return (m_currentDisplayState == QMceDisplay::DisplayOff) && ambientEnabled(); }
     Q_INVOKABLE void setUpdatesEnabled(bool enabled, bool inAmbientMode = false);
     LipstickCompositorWindow *createView(QWaylandSurface *surf);
@@ -147,6 +155,8 @@ signals:
     void displayAmbientChanged();
     // Update the screen in ambient mode.
     void displayAmbientUpdate();
+    // Prepare a new picture and call drawStillAmbient().
+    void stillAmbientUpdate();
 
     void displayOn();
     void displayOff();
@@ -228,6 +238,14 @@ private:
     QWaylandXdgShell *m_xdgShell;
     QWaylandQtWindowManager *m_wm;
     AsteroidGesturesManager *m_gesturesManager;
+
+    void hideAfterFrames(int frames);
+    void lastFrameDrawn();
+    const bool m_ambientStill;
+    int m_lastFrames = 0;
+    QTimer m_lastFramesTimeout;
+    QElapsedTimer m_ambientSwitchedOn;
+    bool m_ambientKept = false;
 
     bool m_ambientModeEnabled;
     int m_ambientAlarmFd;
