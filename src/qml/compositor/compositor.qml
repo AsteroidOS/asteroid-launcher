@@ -49,6 +49,7 @@ Item {
     // the splash is up) so it can sit above running apps when needed.
     Item {
         id: homeLayer
+        opacity: stillAmbient.item && stillAmbient.item.shown ? 0 : 1
         z: homeLoader.item ? homeLoader.item.z : 0
         anchors.fill: parent
 
@@ -96,6 +97,13 @@ Item {
         z: 4
         anchors.fill: parent
         source: "connectivity/BluetoothAgent.qml"
+    }
+
+    Loader {
+        id: stillAmbient
+        z: 20
+        anchors.fill: parent
+        source: Lipstick.compositor.ambientStill ? "compositor/StillAmbient.qml" : ""
     }
 
     BorderGestureArea {
