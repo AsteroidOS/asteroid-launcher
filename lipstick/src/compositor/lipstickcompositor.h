@@ -56,6 +56,7 @@ class LipstickCompositor : public QWaylandQuickCompositor
     Q_PROPERTY(bool displayAmbient READ displayAmbient NOTIFY displayAmbientChanged)
     Q_PROPERTY(bool displayBlanked READ displayBlanked NOTIFY displayBlankedChanged)
     Q_PROPERTY(bool clientsRotated READ clientsRotated WRITE setClientsRotated NOTIFY clientsRotatedChanged)
+    Q_PROPERTY(int screenRotation MEMBER m_screenRotation NOTIFY screenRotationChanged)
 
 public:
     LipstickCompositor();
@@ -116,6 +117,7 @@ public:
     bool displayBlanked() const { return m_currentDisplayState == QMceDisplay::DisplayOff; }
     bool clientsRotated() const { return m_clientsRotated; }
     void setClientsRotated(bool rotated);
+    int screenRotation() const { return m_screenRotation; }
     QSize outputClientSize(QWaylandOutput *output) const;
     Q_INVOKABLE void setUpdatesEnabled(bool enabled, bool inAmbientMode = false);
     LipstickCompositorWindow *createView(QWaylandSurface *surf);
@@ -155,6 +157,7 @@ signals:
     void displayAmbientUpdate();
     void displayBlankedChanged();
     void clientsRotatedChanged();
+    void screenRotationChanged();
 
     void displayOn();
     void displayOff();
@@ -236,6 +239,7 @@ private:
     QWaylandXdgShell *m_xdgShell;
     QList<QPointer<QWaylandXdgToplevel>> m_toplevels;
     bool m_clientsRotated = false;
+    int m_screenRotation = 0;
     QWaylandQtWindowManager *m_wm;
     AsteroidGesturesManager *m_gesturesManager;
 

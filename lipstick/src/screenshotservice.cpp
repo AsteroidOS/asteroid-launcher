@@ -16,9 +16,7 @@
 #include "screenshotservice.h"
 
 #include <QDateTime>
-#include <QGuiApplication>
 #include <QImage>
-#include <QScreen>
 #include <QStandardPaths>
 #include <QTransform>
 #include <private/qquickwindow_p.h>
@@ -33,10 +31,10 @@ void ScreenshotService::saveScreenshot(const QString &path)
     if (LipstickCompositor *compositor = LipstickCompositor::instance()) {
         QImage grab(compositor->quickWindow()->grabWindow());
 
-        int rotation(QGuiApplication::primaryScreen()->angleBetween(Qt::PrimaryOrientation, compositor->topmostWindowOrientation()));
+        const int rotation = compositor->screenRotation();
         if (rotation != 0) {
             QTransform xform;
-            xform.rotate(rotation);
+            xform.rotate(-rotation);
             grab = grab.transformed(xform, Qt::SmoothTransformation);
         }
 
