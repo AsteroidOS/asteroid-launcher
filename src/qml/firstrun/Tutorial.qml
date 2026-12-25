@@ -503,8 +503,15 @@ Item {
             id: centerIcon
             width: Dims.l(25)
             height: Dims.l(25)
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: -Dims.h(15)
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: {
+                const defaultY = (parent.height - height) / 2 - Dims.h(15)
+                if (tuto.state !== "WELCOME")
+                    return defaultY
+
+                const welcomeY = skipTip.y - height - title.height - subtitle.height - Dims.h(1.5)
+                return Math.min(defaultY, welcomeY)
+            }
         }
 
         Label {
@@ -522,6 +529,26 @@ Item {
             anchors.right: parent.right
             anchors.top: title.bottom
             horizontalAlignment: Text.AlignHCenter
+        }
+
+        Label {
+            id: skipTip
+            visible: tuto.state === "WELCOME"
+            //% "Start the tutorial or long press to skip"
+            text: qsTrId("id-tutorial-skip")
+            font.pixelSize: Dims.l(5.0)
+            color: "white"
+            opacity: 0.8
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            anchors {
+                bottom: nextButton.top
+                left: parent.left
+                right: parent.right
+                leftMargin: Dims.w(10)
+                rightMargin: Dims.w(10)
+                bottomMargin: Dims.h(1.5)
+            }
         }
 
         IconButton {
