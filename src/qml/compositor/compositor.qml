@@ -224,7 +224,7 @@ Item {
         id: comp
 
         clientsRotated: root.quarterTurn
-        screenRotation: root.sensorAngle
+        screenRotation: root.screenAngle
 
         // The current foreground application window, or null when the home
         // screen (the persistent item underneath) is showing.
