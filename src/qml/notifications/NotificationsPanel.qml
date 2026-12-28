@@ -30,6 +30,7 @@
 import QtQuick
 import org.nemomobile.lipstick
 import org.asteroid.controls
+import Nemo.Ngf
 
 Item {
     id: notifPanel
@@ -76,7 +77,7 @@ Item {
     }
 
     function makeFirstView(notif) {
-        firstNotifView = notificationViewComp.createObject(notifPanel)
+        firstNotifView = firstViewComp.createObject(notifPanel)
         firstNotifView.x = 0
         firstNotifView.y = 0
         firstNotifView.width = Qt.binding(function() { return notifPanel.width })
@@ -125,6 +126,9 @@ Item {
         onItemAdded: {
             var index = notifModel.indexOf(item)
 
+            if (notifModel.populated)
+                notifSound.play()
+
             // Shift everything placed from `index` outward one position to
             // make room. Outermost first so we never move into an occupied cell.
             for (var p = placedCount - 1; p >= index; p--)
@@ -161,13 +165,50 @@ Item {
         }
     }
 
+    NonGraphicalFeedback {
+        id: notifSound
+        event: "notification"
+    }
+
+    /* A grid cell that builds its content only while the user is at most one
+     * column away from it. Building the content of every stored notification
+     * at startup takes longer than mce waits for the compositor. */
+    component LazyPanel: Loader {
+        property QtObject panelsGrid: null
+        property QtObject notification: null
+        active: panelsGrid !== null && notification !== null && width > 0
+                && Math.abs(Math.round(x/width) - panelsGrid.currentHorizontalPos) <= 1
+    }
+
     Component {
         id: notificationActionsComp
-        NotificationActions {}
+        LazyPanel {
+            id: actionsPanel
+            property QtObject notificationModel: null
+            property bool forbidLeft: true
+            property bool forbidRight: true
+            property bool forbidBottom: item !== null && item.forbidBottom
+            sourceComponent: NotificationActions {
+                panelsGrid: actionsPanel.panelsGrid
+                notification: actionsPanel.notification
+                notificationModel: actionsPanel.notificationModel
+            }
+        }
     }
     Component {
         id: notificationViewComp
-        NotificationView    {}
+        LazyPanel {
+            id: viewPanel
+            property bool forbidTop: item !== null && item.forbidTop
+            sourceComponent: NotificationView {
+                panelsGrid: viewPanel.panelsGrid
+                notification: viewPanel.notification
+            }
+        }
+    }
+    Component {
+        id: firstViewComp
+        NotificationView {}
     }
 
     Icon {
