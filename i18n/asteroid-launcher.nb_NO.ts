@@ -237,7 +237,7 @@
     <message id="id-reboot">
         <location filename="../src/qml/quickpanel/QuickPanel.qml" line="996"/>
         <source>Rebooting in</source>
-        <translation>Omstart om</translation>
+        <translation>Starter på nytt om</translation>
     </message>
     <message id="qtn_ap_lipstick">
         <location filename="../lipstick/src/homeapplication.cpp" line="66"/>
