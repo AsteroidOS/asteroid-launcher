@@ -209,6 +209,7 @@ Item {
         id: use12H
         key: "/org/asteroidos/settings/use-12h-format"
         defaultValue: false
+        onValueChanged: aodFaceGenerator.generate(watchFaceSource.value, use12H.value)
     }
 
     Timer {
@@ -234,6 +235,7 @@ Item {
         }
         function onDisplayAboutToBeOff() { wallClock.enabled = false }
         function onDisplayOn() {
+            aodFaceGenerator.generate(watchFaceSource.value, use12H.value)
             grid.animateIndicators()
             ambientDarken = 0
             if (Lipstick.compositor.ambientEnabled) grid.moveTo(0, 0)
@@ -265,7 +267,10 @@ Item {
         id: watchFaceSource
         key: "/desktop/asteroid/watchface"
         defaultValue: "file:///usr/share/asteroid-launcher/watchfaces/000-default-digital.qml"
-        onValueChanged: burnInProtectionManager.resetOffsets()
+        onValueChanged: {
+            burnInProtectionManager.resetOffsets()
+            aodFaceGenerator.generate(watchFaceSource.value, use12H.value)
+        }
     }
 
     ConfigurationValue {
