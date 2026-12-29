@@ -214,6 +214,11 @@
         <source>Enjoy!</source>
         <translation>Насолоджуйтесь!</translation>
     </message>
+    <message id="id-tutorial-skip">
+        <location filename="../src/qml/firstrun/Tutorial.qml" line="538"/>
+        <source>Start the tutorial or long press to skip</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message id="id-brightness">
         <location filename="../src/qml/quickpanel/QuickPanel.qml" line="702"/>
         <source>Brightness</source>
