@@ -156,7 +156,7 @@
     <message id="id-tutorial-notifications-subtitle">
         <location filename="../src/qml/firstrun/Tutorial.qml" line="95"/>
         <source>can be accessed on the left.</source>
-        <translation>左からアクセスできます。</translation>
+        <translation>左にあります。</translation>
     </message>
     <message id="id-tutorial-today-title">
         <location filename="../src/qml/firstrun/Tutorial.qml" line="122"/>
@@ -166,7 +166,7 @@
     <message id="id-tutorial-today-subtitle">
         <location filename="../src/qml/firstrun/Tutorial.qml" line="124"/>
         <source>are on the right.</source>
-        <translation>右側にあります。</translation>
+        <translation>右にあります。</translation>
     </message>
     <message id="id-tutorial-quickpanel-title">
         <location filename="../src/qml/firstrun/Tutorial.qml" line="171"/>
@@ -208,12 +208,12 @@
         <location filename="../src/qml/firstrun/Tutorial.qml" line="336"/>
         <source>following a rightward gesture.</source>
         <oldsource>following a rightward gesture</oldsource>
-        <translation>右向きのジェスチャーに従います。</translation>
+        <translation>右にジェスチャーします。</translation>
     </message>
     <message id="id-tutorial-enjoy-title">
         <location filename="../src/qml/firstrun/Tutorial.qml" line="400"/>
         <source>Enjoy!</source>
-        <translation>エンジョイ！</translation>
+        <translation>楽しんで！</translation>
     </message>
     <message id="id-brightness">
         <location filename="../src/qml/quickpanel/QuickPanel.qml" line="702"/>
@@ -228,7 +228,7 @@
     <message id="id-power-off">
         <location filename="../src/qml/quickpanel/QuickPanel.qml" line="981"/>
         <source>Powering off in</source>
-        <translation>後に電源が切れます</translation>
+        <translation>電源が切れるまで</translation>
     </message>
     <message id="id-tap-to-cancel">
         <location filename="../src/qml/quickpanel/QuickPanel.qml" line="730"/>
@@ -238,7 +238,7 @@
     <message id="id-reboot">
         <location filename="../src/qml/quickpanel/QuickPanel.qml" line="996"/>
         <source>Rebooting in</source>
-        <translation>後に再起動します</translation>
+        <translation>再起動するまで</translation>
     </message>
     <message id="qtn_ap_lipstick">
         <location filename="../lipstick/src/homeapplication.cpp" line="66"/>
@@ -285,7 +285,7 @@
         <location filename="../lipstick/src/notifications/batterynotifier.cpp" line="411"/>
         <source>Low battery</source>
         <oldsource>Low battery level</oldsource>
-        <translation type="unfinished">電池残量が少ない</translation>
+        <translation>電池残量少</translation>
     </message>
     <message id="qtn_memu_memlow_notification_src">
         <location filename="../lipstick/src/notifications/diskspacenotifier.cpp" line="56"/>
@@ -340,7 +340,7 @@
     <message id="qtn_usb_filessystem_inuse">
         <location filename="../lipstick/src/usbmodeselector.cpp" line="31"/>
         <source>Filesystem in use</source>
-        <translation type="unfinished"></translation>
+        <translation>使用中のファイルシステム</translation>
     </message>
     <message id="qtn_usb_mount_failed">
         <location filename="../lipstick/src/usbmodeselector.cpp" line="33"/>
