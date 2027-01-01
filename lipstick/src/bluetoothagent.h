@@ -24,6 +24,8 @@
 #include <QDBusObjectPath>
 #include <QDBusServiceWatcher>
 #include <QDBusMessage>
+#include <QStringList>
+#include <QVariantMap>
 
 class BluetoothAgent : public QObject, protected QDBusContext
 {
@@ -77,20 +79,26 @@ private:
     QDBusInterface *m_mceDbus;
     QString mPath;
     bool m_visible = false;
+    bool m_relock = true;
+    int m_inhibitBlankMode = 0;
     State state;
-    bool reqConfirm, reqAuth;
     QString pinCode;
     quint32 passkey;
     QDBusObjectPath device;
     QDBusServiceWatcher *mWatcher;
     QDBusMessage m_latestMessage;
+    bool m_pendingReply = false;
 
     void setTrusted(QDBusObjectPath path);
-    void reject();
+    void show(State s, QDBusObjectPath object);
+    void defer(State s, QDBusObjectPath object, const QDBusMessage &message);
+    void close();
+    void unwatchDevice();
 
 private slots:
     void serviceRegistered(const QString& name);
     void serviceUnregistered(const QString& name);
+    void devicePropertiesChanged(QString interface, QVariantMap changed, QStringList invalidated);
 
 public slots:
     void Release();
